@@ -1,6 +1,6 @@
 # compare the python datetime librarys
 
-env: 
+env:
 - python=3.13
 - macos M4 pro
 
@@ -10,9 +10,9 @@ timehandle librarys:
 - Arrrow: https://github.com/arrow-py/arrow
 - Pendulum: https://github.com/python-pendulum/pendulum
 
-## comparement 
+## comparement
 
-### benchmark 
+### benchmark
 
 > compare serilize and deserilize
 
@@ -49,5 +49,4 @@ class test_model(BaseModel):
     dt: DateTime
 print(test_model(dt='2021-01-01T00:00:00+00:00'))
 # > test_model(dt=DateTime(2021, 1, 1, 0, 0, 0, tzinfo=FixedTimezone(0, name="+00:00")))
-```  
-
+```
