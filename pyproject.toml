@@ -14,8 +14,14 @@ dependencies = [
 [dependency-groups]
 dev = [
     "prek>=0.4.3",
+    "pydantic-extra-types>=2.10.0",
+    "pyright>=1.1.409",
+    "pytest>=8.0.0",
     "ruff>=0.15.15",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.ruff]
 target-version = "py313"
