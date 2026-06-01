@@ -27,7 +27,29 @@ uv sync
 
 ### Benchmark
 
-Serialize/deserialize performance across all four libraries.
+Serialize and deserialize performance measured independently across all four libraries.
+
+Run with:
+
+```bash
+uv run pytest tests/test_benchmark_serialize.py -v --benchmark-sort=name
+```
+
+Results (macOS M4 Pro, Python 3.13):
+
+![Benchmark chart](resources/benchmark.png)
+
+Raw data: [`resources/benchmark.json`](resources/benchmark.json)
+
+To regenerate the chart after a new benchmark run:
+
+```bash
+uv run python scripts/generate_benchmark_chart.py
+```
+
+Key takeaways:
+- **`whenever`** is the fastest serializer (~5× faster than `stdlib`/`arrow`).
+- **`stdlib`** and **`whenever`** dominate deserialization; `arrow` is ~150× slower than `stdlib`.
 
 ### Pydantic Integration
 

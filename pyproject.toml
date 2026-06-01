@@ -13,10 +13,11 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.10.9",
     "prek>=0.4.3",
     "pydantic-extra-types>=2.10.0",
-    "pyright>=1.1.409",
     "pytest>=8.0.0",
+    "pytest-benchmark>=5.2.3",
     "ruff>=0.15.15",
 ]
 
