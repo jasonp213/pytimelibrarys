@@ -1,52 +1,80 @@
-# compare the python datetime librarys
+# Python Datetime Libraries Comparison
 
-env:
-- python=3.13
-- macos M4 pro
+Benchmarks and integration notes for Python datetime/time-handling libraries.
 
-timehandle librarys:
-- datetime: std py>=3.13
-- Whenever: https://github.com/ariebovenberg/whenever
-- Arrrow: https://github.com/arrow-py/arrow
-- Pendulum: https://github.com/python-pendulum/pendulum
+## Environment
 
-## comparement
+- Python 3.13
+- macOS M4 Pro
+- Package manager: [uv](https://github.com/astral-sh/uv)
 
-### benchmark
+## Libraries
 
-> compare serilize and deserilize
+| Library | Source |
+|---|---|
+| `datetime` | stdlib (Python ≥ 3.13) |
+| [whenever](https://github.com/ariebovenberg/whenever) | `whenever>=0.10.0` |
+| [Arrow](https://github.com/arrow-py/arrow) | `arrow>=1.4.0` |
+| [Pendulum](https://github.com/python-pendulum/pendulum) | `pendulum>=3.2.0` |
 
-### Whenver Pydantic integration
+## Setup
 
-whenever guide notes: https://github.com/ariebovenberg/whenever/blob/dff2171d0ee61bae897d76d46070392838aade67/docs/guide/parsing.md?plain=1#L88
-
-```{warning}
-Pydantic support is still in beta and may change in the future.
-Whenever's parsing is stricter then Pydantic's default `datetime` parsing
-behavior. More flexible parsing may be added in the future.
+```bash
+uv sync
 ```
+
+## Comparisons
+
+### Benchmark
+
+Serialize/deserialize performance across all four libraries.
+
+### Pydantic Integration
+
+#### whenever
+
+> **Note:** Pydantic support is still in beta and may change in the future.
+> whenever's parsing is stricter than Pydantic's default `datetime` parsing behavior.
+
 ```python
->>> from pydantic import BaseModel
->>> from whenever import ZonedDateTime, TimeDelta
-...
->>> class Event(BaseModel):
-...     start: ZonedDateTime
-...     duration: TimeDelta
-...
->>> event = Event(
-...     start=ZonedDateTime(2023, 2, 23, hour=20, tz="Europe/Amsterdam"),
-...     duration=TimeDelta(hours=2, minutes=30),
-... )
->>> d = event.model_dump_json()
-'{"start":"2023-02-23T20:00:00+01:00[Europe/Amsterdam]","duration":"PT2H30M"}'
+from pydantic import BaseModel
+from whenever import ZonedDateTime, TimeDelta
+
+class Event(BaseModel):
+    start: ZonedDateTime
+    duration: TimeDelta
+
+event = Event(
+    start=ZonedDateTime(2023, 2, 23, hour=20, tz="Europe/Amsterdam"),
+    duration=TimeDelta(hours=2, minutes=30),
+)
+event.model_dump_json()
+# '{"start":"2023-02-23T20:00:00+01:00[Europe/Amsterdam]","duration":"PT2H30M"}'
 ```
 
-pendulum office pydantic extra support
+Reference: [whenever parsing guide](https://github.com/ariebovenberg/whenever/blob/dff2171d0ee61bae897d76d46070392838aade67/docs/guide/parsing.md?plain=1#L88)
+
+#### Pendulum
+
+Pendulum integrates via [`pydantic-extra-types`](https://github.com/pydantic/pydantic-extra-types):
+
 ```python
 from pydantic import BaseModel
 from pydantic_extra_types.pendulum_dt import DateTime
-class test_model(BaseModel):
+
+class Event(BaseModel):
     dt: DateTime
-print(test_model(dt='2021-01-01T00:00:00+00:00'))
-# > test_model(dt=DateTime(2021, 1, 1, 0, 0, 0, tzinfo=FixedTimezone(0, name="+00:00")))
+
+Event(dt="2021-01-01T00:00:00+00:00")
+# Event(dt=DateTime(2021, 1, 1, 0, 0, 0, tzinfo=FixedTimezone(0, name="+00:00")))
+```
+
+## Development
+
+Pre-commit hooks run `ruff check` and `ruff format` on every commit.
+
+```bash
+uv run prek install   # install hooks
+uv run ruff check .   # lint
+uv run ruff format .  # format
 ```
