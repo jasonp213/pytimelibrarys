@@ -17,11 +17,16 @@ Key points:
 - ``table=True`` models skip Pydantic validation, so a raw string assigned to
   a whenever field stays a string and only blows up at flush time. Pass real
   whenever objects (or go through ``model_validate``).
+- ``ZonedDateTime`` is **not supported at all**: whenever-sqlalchemy ships no
+  ``ZonedDateTimeType``. Forcing one into an ``InstantType`` column silently
+  degrades it to a plain ``Instant``, dropping the timezone identity. Store the
+  ``Instant`` plus the tz name in separate columns and reconstruct on read --
+  see ``ZonedRecord`` below.
 """
 
 from sqlalchemy import Column
 from sqlmodel import Field, SQLModel
-from whenever import Instant, PlainDateTime
+from whenever import Instant, PlainDateTime, ZonedDateTime
 from whenever_sqlalchemy import InstantType, PlainDateTimeType
 
 
@@ -36,3 +41,27 @@ class WheneverRecord(SQLModel, table=True):
     scheduled: PlainDateTime | None = Field(
         default=None, sa_column=Column(PlainDateTimeType, nullable=True)
     )
+
+
+class ZonedRecord(SQLModel, table=True):
+    """Store a ``ZonedDateTime`` as an ``Instant`` plus its tz name.
+
+    There is no ``ZonedDateTimeType``, so the timezone identity has to be
+    persisted separately. The instant pins the exact moment (so the UTC offset
+    is unambiguous on read, even across DST transitions) and ``tz`` records
+    which zone to reattach.
+    """
+
+    __tablename__ = "zoned_record"
+
+    id: int | None = Field(default=None, primary_key=True)
+    moment: Instant = Field(sa_column=Column(InstantType))
+    tz: str
+
+    @classmethod
+    def from_zoned(cls, value: ZonedDateTime) -> "ZonedRecord":
+        return cls(moment=value.to_instant(), tz=value.tz)
+
+    @property
+    def zoned(self) -> ZonedDateTime:
+        return self.moment.to_tz(self.tz)

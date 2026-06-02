@@ -7,15 +7,18 @@ well as the working path:
 2. ``table=True`` models skip Pydantic validation -> raw strings reach the
    DB driver and crash at flush.
 3. With real whenever objects, the DB roundtrip is lossless.
+4. ZonedDateTime has no column type and degrades silently in InstantType ->
+   persist it as an Instant + tz name (the ZonedRecord pattern).
 """
 
 import pytest
+from sqlalchemy import Column
 from sqlalchemy.exc import StatementError
 from sqlmodel import Field, Session, SQLModel, create_engine, select
-from whenever import Instant, PlainDateTime
+from whenever import Instant, PlainDateTime, ZonedDateTime
 from whenever_sqlalchemy import InstantType
 
-from comparisons.sqlmodel_integration import WheneverRecord
+from comparisons.sqlmodel_integration import WheneverRecord, ZonedRecord
 
 
 @pytest.fixture(name="engine")
@@ -110,3 +113,67 @@ class TestWorkingPath:
     def test_column_type_is_instanttype(self):
         col = WheneverRecord.__table__.c.timestamp
         assert isinstance(col.type, InstantType)
+
+
+class TestZonedDateTimeGap:
+    """ZonedDateTime is not supported by whenever-sqlalchemy."""
+
+    def test_no_zoned_datetime_type_exists(self):
+        import whenever_sqlalchemy
+
+        assert not hasattr(whenever_sqlalchemy, "ZonedDateTimeType")
+
+    def test_bare_zoned_annotation_has_no_mapping(self):
+        with pytest.raises(ValueError, match="no matching SQLAlchemy type"):
+
+            class BadZoned(SQLModel, table=True):
+                __tablename__ = "bad_zoned"
+
+                id: int | None = Field(default=None, primary_key=True)
+                when: ZonedDateTime
+
+    def test_instanttype_column_silently_degrades_to_instant(self, engine):
+        # Forcing a ZonedDateTime into an InstantType column commits fine but
+        # comes back as a plain Instant -- the timezone identity is lost.
+        class Degraded(SQLModel, table=True):
+            __tablename__ = "degraded"
+
+            id: int | None = Field(default=None, primary_key=True)
+            when: ZonedDateTime = Field(sa_column=Column(InstantType))
+
+        SQLModel.metadata.create_all(engine, tables=[Degraded.__table__])
+        zdt = ZonedDateTime(2023, 2, 23, hour=20, tz="Europe/Amsterdam")
+        with Session(engine) as session:
+            session.add(Degraded(when=zdt))
+            session.commit()
+        with Session(engine) as session:
+            row = session.exec(select(Degraded)).one()
+            assert isinstance(row.when, Instant)
+            assert not isinstance(row.when, ZonedDateTime)
+
+
+class TestZonedRecordPattern:
+    """Storing ZonedDateTime as an Instant + tz name roundtrips losslessly."""
+
+    def test_roundtrip_preserves_zone(self, engine):
+        zdt = ZonedDateTime(2023, 2, 23, hour=20, tz="Europe/Amsterdam")
+        with Session(engine) as session:
+            session.add(ZonedRecord.from_zoned(zdt))
+            session.commit()
+        with Session(engine) as session:
+            row = session.exec(select(ZonedRecord)).one()
+            assert row.tz == "Europe/Amsterdam"
+            assert row.zoned.exact_eq(zdt)
+
+    def test_roundtrip_survives_dst_fold(self, engine):
+        # 02:30 on the fall-back night occurs twice; the stored instant pins
+        # which one, so the reconstructed offset is unambiguous.
+        zdt = ZonedDateTime(
+            2023, 10, 29, hour=2, minute=30, tz="Europe/Amsterdam", disambiguate="later"
+        )
+        with Session(engine) as session:
+            session.add(ZonedRecord.from_zoned(zdt))
+            session.commit()
+        with Session(engine) as session:
+            row = session.exec(select(ZonedRecord)).one()
+            assert row.zoned.exact_eq(zdt)

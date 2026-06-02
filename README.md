@@ -92,4 +92,23 @@ SQLModel is built on SQLAlchemy + Pydantic. [`whenever-sqlalchemy`](https://gith
 
 2. **`table=True` models skip Pydantic validation.** Assigning a string (`Event(timestamp="2023-02-23T20:00:00Z")`) leaves it a `str` in memory and only fails at flush with `'str' object has no attribute 'to_stdlib'`. Pass real whenever objects, or coerce up front via `Event.model_validate(...)`.
 
+3. **No `ZonedDateTime` support.** whenever-sqlalchemy ships no `ZonedDateTimeType`. A bare `ZonedDateTime` field hits the same "no matching SQLAlchemy type" error, and forcing one into an `InstantType` column commits fine but **silently comes back as a plain `Instant`** — the timezone identity is gone. Persist the `Instant` plus the tz name in separate columns and reconstruct on read:
+
+   ```python
+   class ZonedRecord(SQLModel, table=True):
+       id: int | None = Field(default=None, primary_key=True)
+       moment: Instant = Field(sa_column=Column(InstantType))
+       tz: str
+
+       @classmethod
+       def from_zoned(cls, value: ZonedDateTime) -> "ZonedRecord":
+           return cls(moment=value.to_instant(), tz=value.tz)
+
+       @property
+       def zoned(self) -> ZonedDateTime:
+           return self.moment.to_tz(self.tz)
+   ```
+
+   The instant pins the exact moment, so the reconstructed offset is unambiguous even across DST fall-back transitions.
+
 With actual whenever objects, the DB roundtrip is lossless (sub-microsecond digits are truncated, as `TIMESTAMP` columns store at most microsecond precision).
