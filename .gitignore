@@ -8,6 +8,3 @@ wheels/
 
 # Virtual environments
 .venv
-
-# Benchmark raw output (large; regenerate with: uv run pytest --benchmark-json=resources/benchmark.json)
-resources/benchmark.json

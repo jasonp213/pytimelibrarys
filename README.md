@@ -2,10 +2,8 @@
 
 Benchmarks and integration notes for Python datetime/time-handling libraries.
 
-## Environment
+## Requirement
 
-- Python 3.13
-- macOS M4 Pro
 - Package manager: [uv](https://github.com/astral-sh/uv)
 
 ## Libraries
@@ -17,23 +15,9 @@ Benchmarks and integration notes for Python datetime/time-handling libraries.
 | [Arrow](https://github.com/arrow-py/arrow) | `arrow>=1.4.0` |
 | [Pendulum](https://github.com/python-pendulum/pendulum) | `pendulum>=3.2.0` |
 
-## Setup
-
-```bash
-uv sync
-```
-
-## Comparisons
-
-### Benchmark
+## Benchmark Results
 
 Serialize and deserialize performance measured independently across all four libraries.
-
-Run with:
-
-```bash
-uv run pytest tests/test_benchmark_serialize.py -v --benchmark-sort=name
-```
 
 Results (macOS M4 Pro, Python 3.13):
 
@@ -41,15 +25,11 @@ Results (macOS M4 Pro, Python 3.13):
 
 Raw data: [`resources/benchmark.json`](resources/benchmark.json)
 
-To regenerate the chart after a new benchmark run:
-
-```bash
-uv run python scripts/generate_benchmark_chart.py
-```
-
 Key takeaways:
 - **`whenever`** is the fastest serializer (~5× faster than `stdlib`/`arrow`).
 - **`stdlib`** and **`whenever`** dominate deserialization; `arrow` is ~150× slower than `stdlib`.
+
+## Integration Notes
 
 ### Pydantic Integration
 
@@ -89,14 +69,4 @@ class Event(BaseModel):
 
 Event(dt="2021-01-01T00:00:00+00:00")
 # Event(dt=DateTime(2021, 1, 1, 0, 0, 0, tzinfo=FixedTimezone(0, name="+00:00")))
-```
-
-## Development
-
-Pre-commit hooks run `ruff check` and `ruff format` on every commit.
-
-```bash
-uv run prek install   # install hooks
-uv run ruff check .   # lint
-uv run ruff format .  # format
 ```
