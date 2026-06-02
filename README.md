@@ -70,3 +70,26 @@ class Event(BaseModel):
 Event(dt="2021-01-01T00:00:00+00:00")
 # Event(dt=DateTime(2021, 1, 1, 0, 0, 0, tzinfo=FixedTimezone(0, name="+00:00")))
 ```
+
+### SQLModel Integration
+
+SQLModel is built on SQLAlchemy + Pydantic. [`whenever-sqlalchemy`](https://github.com/ariebovenberg/whenever-sqlalchemy) ships SQLAlchemy column types (`InstantType`, `PlainDateTimeType`, `DateType`, `TimeType`), but the SQLModel pairing has rough edges. See [`tests/test_sqlmodel_integration.py`](tests/test_sqlmodel_integration.py).
+
+**The gap:**
+
+1. **No automatic type mapping.** A bare `timestamp: Instant` field raises `ValueError: <class 'whenever.Instant'> has no matching SQLAlchemy type`. whenever-sqlalchemy's `type_annotation_map` targets SQLAlchemy's `DeclarativeBase`, which SQLModel does not consult. You must pin the column explicitly:
+
+   ```python
+   from sqlalchemy import Column
+   from sqlmodel import Field, SQLModel
+   from whenever import Instant
+   from whenever_sqlalchemy import InstantType
+
+   class Event(SQLModel, table=True):
+       id: int | None = Field(default=None, primary_key=True)
+       timestamp: Instant = Field(sa_column=Column(InstantType))
+   ```
+
+2. **`table=True` models skip Pydantic validation.** Assigning a string (`Event(timestamp="2023-02-23T20:00:00Z")`) leaves it a `str` in memory and only fails at flush with `'str' object has no attribute 'to_stdlib'`. Pass real whenever objects, or coerce up front via `Event.model_validate(...)`.
+
+With actual whenever objects, the DB roundtrip is lossless (sub-microsecond digits are truncated, as `TIMESTAMP` columns store at most microsecond precision).
