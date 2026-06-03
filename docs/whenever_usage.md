@@ -51,9 +51,7 @@ class Event(SQLModel, table=True):
 
 - **`ZonedDateTime` is not directly supported.** There is no
   `ZonedDateTimeType`. Persist the `Instant` plus the tz name in separate
-  columns and reconstruct on read (`instant.to_tz(name)`). See
-  [`tests/test_sqlmodel_integration.py`](../tests/test_sqlmodel_integration.py)
-  for the gap and the working pattern.
+  columns and reconstruct on read (`instant.to_tz(name)`).
 - **PostgreSQL** stores `InstantType` as native `TIMESTAMPTZ`, giving full
   roundtrip fidelity. (SQLite/MySQL drop timezone info and reattach UTC on
   read.)
