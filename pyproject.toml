@@ -13,6 +13,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "alembic>=1.18.4",
     "matplotlib>=3.10.9",
     "prek>=0.4.3",
     "pydantic-extra-types>=2.10.0",

@@ -55,3 +55,37 @@ class Event(SQLModel, table=True):
 - **PostgreSQL** stores `InstantType` as native `TIMESTAMPTZ`, giving full
   roundtrip fidelity. (SQLite/MySQL drop timezone info and reattach UTC on
   read.)
+
+## Alembic Autogenerate
+
+`alembic revision --autogenerate` renders the whenever-sqlalchemy column types
+fully-qualified (`whenever_sqlalchemy.InstantType()`) but never imports
+`whenever_sqlalchemy`, so the generated migration fails with
+`NameError: name 'whenever_sqlalchemy' is not defined` on `alembic upgrade`.
+
+Fix it with Alembic's `render_item` hook in `env.py`, which both overrides the
+rendering and registers the missing import:
+
+```python
+# alembic/env.py
+from whenever_sqlalchemy import DateType, InstantType, PlainDateTimeType, TimeType
+
+WHENEVER_TYPES = (InstantType, PlainDateTimeType, DateType, TimeType)
+
+def render_item(type_, obj, autogen_context):
+    if type_ == "type" and isinstance(obj, WHENEVER_TYPES):
+        autogen_context.imports.add("import whenever_sqlalchemy")
+        return f"whenever_sqlalchemy.{obj.__class__.__name__}()"
+    return False  # fall back to Alembic's default rendering
+
+# pass it to every context.configure(...) call (online and offline):
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    render_item=render_item,
+)
+```
+
+This repo ships the hook ready-made as
+`comparisons.alembic_integration.render_whenever_item`; the gap and the fix are
+pinned by `tests/test_alembic_integration.py`.
